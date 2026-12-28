@@ -1,4 +1,3 @@
-#pragma once
 /*
  * Copyright © 2026 Frederick Koh
  *
@@ -11,9 +10,14 @@
  * See https://unlicense.org/ for the full license text.
  */
 
-#include <meta>
+module;
 
-namespace MetaUtils26 {
+#include <meta>
+#include <string_view>
+
+export module MetaUtils26:FindFunction;
+
+export namespace MetaUtils26 {
 
 consteval std::meta::info FindGlobalFunction(std::string_view name) {
   int i = 0;

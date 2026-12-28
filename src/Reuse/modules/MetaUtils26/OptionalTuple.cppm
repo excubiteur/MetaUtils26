@@ -1,4 +1,3 @@
-#pragma once
 /*
  * Copyright © 2026 Frederick Koh
  *
@@ -11,6 +10,8 @@
  * See https://unlicense.org/ for the full license text.
  */
 
+module;
+
 #include <concepts>
 #include <functional>
 #include <optional>
@@ -18,7 +19,9 @@
 #include <type_traits>
 #include <utility>
 
-namespace MetaUtils26 {
+export module MetaUtils26:OptionalTuple;
+
+export namespace MetaUtils26 {
 
 template <typename T>
 struct OptionalTraits {

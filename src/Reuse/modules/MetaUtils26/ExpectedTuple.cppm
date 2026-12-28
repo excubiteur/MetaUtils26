@@ -1,4 +1,3 @@
-#pragma once
 /*
  * Copyright © 2026 Frederick Koh
  *
@@ -11,13 +10,18 @@
  * See https://unlicense.org/ for the full license text.
  */
 
+module;
+
 #include <concepts>
 #include <expected>
 #include <functional>
 #include <tuple>
 #include <type_traits>
+#include <utility>
 
-namespace MetaUtils26 {
+export module MetaUtils26:ExpectedTuple;
+
+export namespace MetaUtils26 {
 
 // ============================================================
 // ExpectedTuple

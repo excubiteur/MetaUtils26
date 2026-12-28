@@ -1,4 +1,3 @@
-#pragma once
 /*
  * Copyright © 2026 Frederick Koh
  *
@@ -11,15 +10,14 @@
  * See https://unlicense.org/ for the full license text.
  */
 
-namespace MetaUtils26 {
+export module MetaUtils26;
 
-template <typename T>
-struct MemberPointerTraits;
-
-template <typename C, typename T>
-struct MemberPointerTraits<T C::*> {
-  using member_type = T;
-  using class_type = C;
-};
-
-}  // namespace MetaUtils26
+export import :ExpectedTuple;
+export import :FindFunction;
+export import :FixedString;
+export import :GetterSetter;
+export import :MiscTraits;
+export import :OptionalTuple;
+export import :Property;
+export import :TemplateTraits;
+export import :TypeList;

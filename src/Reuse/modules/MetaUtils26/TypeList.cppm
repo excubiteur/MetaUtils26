@@ -1,4 +1,3 @@
-#pragma once
 /*
  * Copyright © 2026 Frederick Koh
  *
@@ -11,17 +10,26 @@
  * See https://unlicense.org/ for the full license text.
  */
 
-// Make boost::mp11 code sequential and left to right
-// rather than nested and right to left. Plus some conveniences
-
-#include <MetaUtils26/FixedString.h>
+module;
 
 #include <boost/mp11.hpp>
 #include <boost/mp11/algorithm.hpp>
 #include <boost/mp11/integral.hpp>
+#include <string_view>
 #include <utility>
+#include <concepts>
+#include <cstddef>
 
-namespace MetaUtils26 {
+export module MetaUtils26:TypeList;
+
+import :FixedString;
+
+// Make boost::mp11 code sequential and left to right
+// rather than nested and right to left. Plus some conveniences
+
+
+
+export namespace MetaUtils26 {
 
 namespace Private
 {
@@ -164,7 +172,7 @@ struct MetaString {
 
 // Return these in your predicates for FilterWithCallableReturningMetaBool,
 // AllOfUsingPredicateReturningMetaBool, AnyOfUsingPredicateReturningMetaBool
-static constexpr auto True = MetaTrue{};
-static constexpr auto False = MetaFalse{};
+inline constexpr auto True = MetaTrue{};
+inline constexpr auto False = MetaFalse{};
 
 }  // namespace MetaUtils26

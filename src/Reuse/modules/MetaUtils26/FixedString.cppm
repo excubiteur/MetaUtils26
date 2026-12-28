@@ -1,4 +1,3 @@
-#pragma once
 /*
  * Copyright © 2026 Frederick Koh
  *
@@ -11,10 +10,14 @@
  * See https://unlicense.org/ for the full license text.
  */
 
+module;
+
 #include <cstddef>
 #include <string_view>
 
-namespace MetaUtils26 {
+export module MetaUtils26:FixedString;
+
+export namespace MetaUtils26 {
 
 template <std::size_t N>
 struct FixedString {
