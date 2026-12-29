@@ -24,14 +24,11 @@
 // member functions. Nearly everything below is checked by static_assert.
 //
 // Contents
-//   PART 1: TypeList
 //    1. Construction            6. Folding values out
 //    2. Queries and access      7. Runtime iteration
 //    3. Predicates              8. Runtime indexing
 //    4. Filtering               9. Use in templates
 //    5. Transforming
-//   PART 2: application
-//   10. Querying annotated members with Property.h
 
 #include <boost/mp11.hpp>
 
@@ -42,7 +39,7 @@ using namespace MetaUtils26;
 using std::same_as;
 
 // ===========================================================================
-// PART 1: TypeList
+// TypeList
 // ===========================================================================
 
 // ---------------------------------------------------------------------------
@@ -321,69 +318,7 @@ using NoBiggerThan =
 static_assert(same_as<NoBiggerThan<Numbers, 1>, TypeList<char>>);
 static_assert(same_as<NoBiggerThan<Numbers, 4>, TypeList<char, int, float>>);
 
-// ===========================================================================
-// PART 2: application (not part of TypeList)
-// ===========================================================================
-//
-// Property.h is a separate MetaUtils26 feature: it uses C++26 reflection to
-// find annotated members. It returns its result as a TypeList, so
-// everything in Part 1 applies to that result.
-//
-// From Property.h:
-//   GetterSetter<"n">, Getter<"n">, Setter<"n">, SetterOnly<"n">
-//       annotations that mark a member as a property. Setter needs a
-//       matching Getter; use SetterOnly for a write-only property
-//   Properties<T>
-//       a TypeList with one element P per property name, where P::Name is
-//       the name and P::Def reads and writes it (get, set, readable, writable)
-//
-// It is used in GstUtils26 to support the writing of gstreamer plugin
-// transform elements as C++ classes.
-//
-// From TypeList.h: everything done to that list below.
-
-// Included here to show that nothing in Part 1 needs it
-
-// ---------------------------------------------------------------------------
-// 10. Querying annotated members
-// ---------------------------------------------------------------------------
-
-struct Person {
-  [[= GetterSetter<"Age">]] int age;
-  [[= Getter<"Score">]] int score;
-  int height;  // unannotated, so not in the list
-  [[= SetterOnly<"Weight">]] float weight;
-};
-
-// One entry per property name, in declaration order
-using Props = Properties<Person>;
-static_assert(Props::size == 3);
-
-// Keep only the writable ones, then collect their names
-using Writable = Props::FilterWithCallableReturningMetaBool<
-    []<typename P>(P) {
-      return MetaBool<P::Def::writable>{};
-    }>;
-static_assert(Writable::size == 2);
-
-static constexpr auto writableNames =
-    []<typename... Ps>(TypeList<Ps...>) {
-      return std::array{std::string_view(Ps::Name)...};
-    }(Writable{});
-static_assert(writableNames[0] == "Age" && writableNames[1] == "Weight");
-
-void members() {
-  Person p{.age = 10, .score = 99, .height = 180, .weight = 70.f};
-
-  // Def::get reads a property; write-only ones are skipped
-  Props::DoForEach([&p]<typename P>(P) {
-    if constexpr (P::Def::readable)
-      std::println("{} = {}", P::Name, P::Def::get(p));
-  });
-}
-
 int main() {
   iteration();
   indexing();
-  members();
 }
