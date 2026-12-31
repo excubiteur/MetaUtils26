@@ -50,12 +50,18 @@ struct TypeListBase<T, Ts...>
 
 export namespace MetaUtils26 {
 
+// Type-level lambdas receive each element wrapped in this, so T is deduced
+// exactly: qualifiers, references, void and abstract classes included.
+//     []<typename T>(MetaIdentity<T>) { return MetaBool<std::is_const_v<T>>{}; }
+template <typename T>
+using MetaIdentity = boost::mp11::mp_identity<T>;
+
 template <typename... Ts>
 class TypeList : public Private::TypeListBase<Ts...> {
   template <auto Lambda>
   struct CallableReturnType {
     template <typename T>
-    using fn = decltype(Lambda(std::declval<T>()));
+    using fn = decltype(Lambda(boost::mp11::mp_identity<T>{}));
   };
 
  public:

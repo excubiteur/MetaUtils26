@@ -16,7 +16,7 @@
 //     template <typename T> using Pointer = T*;      // declared elsewhere
 //     L::Transform<Pointer>
 //
-//     L::TransformToCallableReturnType<[]<typename T>(T) -> T* { return {}; }>
+//     L::TransformToCallableReturnType<[]<typename T>(MetaIdentity<T>) -> T* { return {}; }>
 //
 // Only the lambda's RETURN TYPE is used. Its body never runs.
 //
@@ -105,12 +105,12 @@ static_assert(Numbers::AnyOf<std::is_floating_point>::value);
 // Anything else is written inline. Return a type with ::value; MetaBool
 // turns any constant expression into one. (A plain bool does not work.)
 static_assert(Numbers::AnyOfUsingPredicateReturningMetaBool<
-              []<typename T>(T) {
+              []<typename T>(MetaIdentity<T>) {
                 return MetaBool<(sizeof(T) <= 2)>{};
               }>::value);
 
 static_assert(Numbers::AllOfUsingPredicateReturningMetaBool<
-              []<typename T>(T) {
+              []<typename T>(MetaIdentity<T>) {
                 return MetaBool<std::is_signed_v<T> ||
                                           std::is_floating_point_v<T>>{};
               }>::value);
@@ -119,11 +119,11 @@ static_assert(Numbers::AllOfUsingPredicateReturningMetaBool<
 static_assert(TypeList<>::AllOf<std::is_integral>::value);
 static_assert(!TypeList<>::AnyOf<std::is_integral>::value);
 
-// The argument is passed by value, so T is deduced after decay: for the element
-// `const int`, T is int. Pass a trait when qualifiers matter. Elements that
-// cannot be passed by value (void, abstract classes) do not work with lambdas.
-static_assert(!TypeList<const int>::AnyOfUsingPredicateReturningMetaBool<
-              []<typename T>(T) {
+// The argument is a MetaIdentity<T> (boost::mp11::mp_identity), so T is exactly
+// the element type: qualifiers and references survive, and elements that cannot
+// be passed by value (void, abstract classes) work too.
+static_assert(TypeList<const int>::AnyOfUsingPredicateReturningMetaBool<
+              []<typename T>(MetaIdentity<T>) {
                 return MetaBool<std::is_const_v<T>>{};
               }>::value);
 static_assert(TypeList<const int>::AnyOf<std::is_const>::value);
@@ -136,7 +136,7 @@ static_assert(same_as<Numbers::Filter<std::is_floating_point>,
                       TypeList<float, double>>);
 
 static_assert(same_as<Numbers::FilterWithCallableReturningMetaBool<
-                          []<typename T>(T) {
+                          []<typename T>(MetaIdentity<T>) {
                             return MetaBool<(sizeof(T) == 4)>{};
                           }>,
                       TypeList<int, float>>);
@@ -152,19 +152,19 @@ static_assert(same_as<TypeList<int, char>::Transform<std::add_pointer_t>,
 
 // Inline: a trailing return type states the mapping directly
 static_assert(same_as<TypeList<int, char>::TransformToCallableReturnType<
-                          []<typename T>(T) -> const T* { return {}; }>,
+                          []<typename T>(MetaIdentity<T>) -> const T* { return {}; }>,
                       TypeList<const int*, const char*>>);
 
 // If the result type has no default value, no return statement is needed
 static_assert(same_as<TypeList<int>::TransformToCallableReturnType<
-                          []<typename T>(T) -> std::reference_wrapper<T> {
+                          []<typename T>(MetaIdentity<T>) -> std::reference_wrapper<T> {
                             std::unreachable();
                           }>,
                       TypeList<std::reference_wrapper<int>>>);
 
 // Branching needs no partial specialisations, only if constexpr
 static_assert(same_as<TypeList<char, float>::TransformToCallableReturnType<
-                          []<typename T>(T) {
+                          []<typename T>(MetaIdentity<T>) {
                             if constexpr (std::is_integral_v<T>)
                               return 0LL;
                             else
@@ -184,7 +184,7 @@ static_assert(same_as<Nested::Join, TypeList<int, char, TypeList<long>,
 // Functional programmers will recognize this as monadic bind (transform being fmap)
 static_assert(same_as<TypeList<int, float, char>::
                           TransformManyToCallableReturnType<
-                              []<typename T>(T) {
+                              []<typename T>(MetaIdentity<T>) {
                                 if constexpr (std::is_integral_v<T>)
                                   return TypeList<T, T*>{};
                                 else
@@ -219,7 +219,7 @@ static_assert(MetaString<"abc">::value == "abc");
 // converted to T. It pairs with CopyParamsTo to turn a list into an array.
 static constexpr auto& sizes =
     TypeList<char, std::int32_t, std::int64_t>
-        ::TransformToCallableReturnType<[]<typename T>(T) {
+        ::TransformToCallableReturnType<[]<typename T>(MetaIdentity<T>) {
           return MetaValue<sizeof(T)>{};
         }>
         ::CopyParamsTo<GetValuesFromTypes>
@@ -311,7 +311,7 @@ static_assert(same_as<IntegralPointers<Numbers>,
 template <typename List, std::size_t Limit>
 using NoBiggerThan =
     typename List::template FilterWithCallableReturningMetaBool<
-        []<typename T>(T) {
+        []<typename T>(MetaIdentity<T>) {
           return MetaBool<(sizeof(T) <= Limit)>{};
         }>;
 

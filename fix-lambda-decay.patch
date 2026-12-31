@@ -1,0 +1,391 @@
+diff --git a/README.md b/README.md
+index d8544a9..e69f203 100644
+--- a/README.md
++++ b/README.md
+@@ -208,7 +208,7 @@ Where Mp11 needs a named helper template, you can often write a lambda where it
+ template <typename T> using Pointer = T*;   // declared elsewhere
+ L::Transform<Pointer>
+ 
+-L::TransformToCallableReturnType<[]<typename T>(T) -> T* { return {}; }>
++L::TransformToCallableReturnType<[]<typename T>(MetaIdentity<T>) -> T* { return {}; }>
+ ```
+ 
+ Only the lambda's return type is used. Its body never runs.
+@@ -283,7 +283,7 @@ static_assert(HasLast<TypeList<int>>);
+ 
+ #### 3. Predicates
+ 
+-Ask whether all or any elements satisfy a condition. Note the decay rule at the end.
++Ask whether all or any elements satisfy a condition. Lambdas take a `MetaIdentity<T>`, so they see the exact element type.
+ 
+ ```cpp
+ // An existing trait can be passed by name
+@@ -293,12 +293,12 @@ static_assert(Numbers::AnyOf<std::is_floating_point>::value);
+ // Anything else is written inline. Return a type with ::value; MetaBool
+ // turns any constant expression into one. (A plain bool does not work.)
+ static_assert(Numbers::AnyOfUsingPredicateReturningMetaBool<
+-              []<typename T>(T) {
++              []<typename T>(MetaIdentity<T>) {
+                 return MetaBool<(sizeof(T) <= 2)>{};
+               }>::value);
+ 
+ static_assert(Numbers::AllOfUsingPredicateReturningMetaBool<
+-              []<typename T>(T) {
++              []<typename T>(MetaIdentity<T>) {
+                 return MetaBool<std::is_signed_v<T> ||
+                                           std::is_floating_point_v<T>>{};
+               }>::value);
+@@ -307,11 +307,11 @@ static_assert(Numbers::AllOfUsingPredicateReturningMetaBool<
+ static_assert(TypeList<>::AllOf<std::is_integral>::value);
+ static_assert(!TypeList<>::AnyOf<std::is_integral>::value);
+ 
+-// The argument is passed by value, so T is deduced after decay: for the element
+-// `const int`, T is int. Pass a trait when qualifiers matter. Elements that
+-// cannot be passed by value (void, abstract classes) do not work with lambdas.
+-static_assert(!TypeList<const int>::AnyOfUsingPredicateReturningMetaBool<
+-              []<typename T>(T) {
++// The argument is a MetaIdentity<T> (boost::mp11::mp_identity), so T is exactly
++// the element type: qualifiers and references survive, and elements that cannot
++// be passed by value (void, abstract classes) work too.
++static_assert(TypeList<const int>::AnyOfUsingPredicateReturningMetaBool<
++              []<typename T>(MetaIdentity<T>) {
+                 return MetaBool<std::is_const_v<T>>{};
+               }>::value);
+ static_assert(TypeList<const int>::AnyOf<std::is_const>::value);
+@@ -326,7 +326,7 @@ static_assert(same_as<Numbers::Filter<std::is_floating_point>,
+                       TypeList<float, double>>);
+ 
+ static_assert(same_as<Numbers::FilterWithCallableReturningMetaBool<
+-                          []<typename T>(T) {
++                          []<typename T>(MetaIdentity<T>) {
+                             return MetaBool<(sizeof(T) == 4)>{};
+                           }>,
+                       TypeList<int, float>>);
+@@ -344,19 +344,19 @@ static_assert(same_as<TypeList<int, char>::Transform<std::add_pointer_t>,
+ 
+ // Inline: a trailing return type states the mapping directly
+ static_assert(same_as<TypeList<int, char>::TransformToCallableReturnType<
+-                          []<typename T>(T) -> const T* { return {}; }>,
++                          []<typename T>(MetaIdentity<T>) -> const T* { return {}; }>,
+                       TypeList<const int*, const char*>>);
+ 
+ // If the result type has no default value, no return statement is needed
+ static_assert(same_as<TypeList<int>::TransformToCallableReturnType<
+-                          []<typename T>(T) -> std::reference_wrapper<T> {
++                          []<typename T>(MetaIdentity<T>) -> std::reference_wrapper<T> {
+                             std::unreachable();
+                           }>,
+                       TypeList<std::reference_wrapper<int>>>);
+ 
+ // Branching needs no partial specialisations, only if constexpr
+ static_assert(same_as<TypeList<char, float>::TransformToCallableReturnType<
+-                          []<typename T>(T) {
++                          []<typename T>(MetaIdentity<T>) {
+                             if constexpr (std::is_integral_v<T>)
+                               return 0LL;
+                             else
+@@ -376,7 +376,7 @@ static_assert(same_as<Nested::Join, TypeList<int, char, TypeList<long>,
+ // Functional programmers will recognize this as monadic bind (transform being fmap)
+ static_assert(same_as<TypeList<int, float, char>::
+                           TransformManyToCallableReturnType<
+-                              []<typename T>(T) {
++                              []<typename T>(MetaIdentity<T>) {
+                                 if constexpr (std::is_integral_v<T>)
+                                   return TypeList<T, T*>{};
+                                 else
+@@ -413,7 +413,7 @@ static_assert(MetaString<"abc">::value == "abc");
+ // converted to T. It pairs with CopyParamsTo to turn a list into an array.
+ static constexpr auto& sizes =
+     TypeList<char, std::int32_t, std::int64_t>
+-        ::TransformToCallableReturnType<[]<typename T>(T) {
++        ::TransformToCallableReturnType<[]<typename T>(MetaIdentity<T>) {
+           return MetaValue<sizeof(T)>{};
+         }>
+         ::CopyParamsTo<GetValuesFromTypes>
+@@ -511,7 +511,7 @@ static_assert(same_as<IntegralPointers<Numbers>,
+ template <typename List, std::size_t Limit>
+ using NoBiggerThan =
+     typename List::template FilterWithCallableReturningMetaBool<
+-        []<typename T>(T) {
++        []<typename T>(MetaIdentity<T>) {
+           return MetaBool<(sizeof(T) <= Limit)>{};
+         }>;
+ 
+diff --git a/examples/TypeListTutorial.cpp b/examples/TypeListTutorial.cpp
+index c79429d..6cb0306 100644
+--- a/examples/TypeListTutorial.cpp
++++ b/examples/TypeListTutorial.cpp
+@@ -16,7 +16,7 @@
+ //     template <typename T> using Pointer = T*;      // declared elsewhere
+ //     L::Transform<Pointer>
+ //
+-//     L::TransformToCallableReturnType<[]<typename T>(T) -> T* { return {}; }>
++//     L::TransformToCallableReturnType<[]<typename T>(MetaIdentity<T>) -> T* { return {}; }>
+ //
+ // Only the lambda's RETURN TYPE is used. Its body never runs.
+ //
+@@ -105,12 +105,12 @@ static_assert(Numbers::AnyOf<std::is_floating_point>::value);
+ // Anything else is written inline. Return a type with ::value; MetaBool
+ // turns any constant expression into one. (A plain bool does not work.)
+ static_assert(Numbers::AnyOfUsingPredicateReturningMetaBool<
+-              []<typename T>(T) {
++              []<typename T>(MetaIdentity<T>) {
+                 return MetaBool<(sizeof(T) <= 2)>{};
+               }>::value);
+ 
+ static_assert(Numbers::AllOfUsingPredicateReturningMetaBool<
+-              []<typename T>(T) {
++              []<typename T>(MetaIdentity<T>) {
+                 return MetaBool<std::is_signed_v<T> ||
+                                           std::is_floating_point_v<T>>{};
+               }>::value);
+@@ -119,11 +119,11 @@ static_assert(Numbers::AllOfUsingPredicateReturningMetaBool<
+ static_assert(TypeList<>::AllOf<std::is_integral>::value);
+ static_assert(!TypeList<>::AnyOf<std::is_integral>::value);
+ 
+-// The argument is passed by value, so T is deduced after decay: for the element
+-// `const int`, T is int. Pass a trait when qualifiers matter. Elements that
+-// cannot be passed by value (void, abstract classes) do not work with lambdas.
+-static_assert(!TypeList<const int>::AnyOfUsingPredicateReturningMetaBool<
+-              []<typename T>(T) {
++// The argument is a MetaIdentity<T> (boost::mp11::mp_identity), so T is exactly
++// the element type: qualifiers and references survive, and elements that cannot
++// be passed by value (void, abstract classes) work too.
++static_assert(TypeList<const int>::AnyOfUsingPredicateReturningMetaBool<
++              []<typename T>(MetaIdentity<T>) {
+                 return MetaBool<std::is_const_v<T>>{};
+               }>::value);
+ static_assert(TypeList<const int>::AnyOf<std::is_const>::value);
+@@ -136,7 +136,7 @@ static_assert(same_as<Numbers::Filter<std::is_floating_point>,
+                       TypeList<float, double>>);
+ 
+ static_assert(same_as<Numbers::FilterWithCallableReturningMetaBool<
+-                          []<typename T>(T) {
++                          []<typename T>(MetaIdentity<T>) {
+                             return MetaBool<(sizeof(T) == 4)>{};
+                           }>,
+                       TypeList<int, float>>);
+@@ -152,19 +152,19 @@ static_assert(same_as<TypeList<int, char>::Transform<std::add_pointer_t>,
+ 
+ // Inline: a trailing return type states the mapping directly
+ static_assert(same_as<TypeList<int, char>::TransformToCallableReturnType<
+-                          []<typename T>(T) -> const T* { return {}; }>,
++                          []<typename T>(MetaIdentity<T>) -> const T* { return {}; }>,
+                       TypeList<const int*, const char*>>);
+ 
+ // If the result type has no default value, no return statement is needed
+ static_assert(same_as<TypeList<int>::TransformToCallableReturnType<
+-                          []<typename T>(T) -> std::reference_wrapper<T> {
++                          []<typename T>(MetaIdentity<T>) -> std::reference_wrapper<T> {
+                             std::unreachable();
+                           }>,
+                       TypeList<std::reference_wrapper<int>>>);
+ 
+ // Branching needs no partial specialisations, only if constexpr
+ static_assert(same_as<TypeList<char, float>::TransformToCallableReturnType<
+-                          []<typename T>(T) {
++                          []<typename T>(MetaIdentity<T>) {
+                             if constexpr (std::is_integral_v<T>)
+                               return 0LL;
+                             else
+@@ -184,7 +184,7 @@ static_assert(same_as<Nested::Join, TypeList<int, char, TypeList<long>,
+ // Functional programmers will recognize this as monadic bind (transform being fmap)
+ static_assert(same_as<TypeList<int, float, char>::
+                           TransformManyToCallableReturnType<
+-                              []<typename T>(T) {
++                              []<typename T>(MetaIdentity<T>) {
+                                 if constexpr (std::is_integral_v<T>)
+                                   return TypeList<T, T*>{};
+                                 else
+@@ -219,7 +219,7 @@ static_assert(MetaString<"abc">::value == "abc");
+ // converted to T. It pairs with CopyParamsTo to turn a list into an array.
+ static constexpr auto& sizes =
+     TypeList<char, std::int32_t, std::int64_t>
+-        ::TransformToCallableReturnType<[]<typename T>(T) {
++        ::TransformToCallableReturnType<[]<typename T>(MetaIdentity<T>) {
+           return MetaValue<sizeof(T)>{};
+         }>
+         ::CopyParamsTo<GetValuesFromTypes>
+@@ -311,7 +311,7 @@ static_assert(same_as<IntegralPointers<Numbers>,
+ template <typename List, std::size_t Limit>
+ using NoBiggerThan =
+     typename List::template FilterWithCallableReturningMetaBool<
+-        []<typename T>(T) {
++        []<typename T>(MetaIdentity<T>) {
+           return MetaBool<(sizeof(T) <= Limit)>{};
+         }>;
+ 
+diff --git a/src/TypeList.cppm b/src/TypeList.cppm
+index aeeffe8..dc79aa6 100644
+--- a/src/TypeList.cppm
++++ b/src/TypeList.cppm
+@@ -50,12 +50,18 @@ struct TypeListBase<T, Ts...>
+ 
+ export namespace MetaUtils26 {
+ 
++// Type-level lambdas receive each element wrapped in this, so T is deduced
++// exactly: qualifiers, references, void and abstract classes included.
++//     []<typename T>(MetaIdentity<T>) { return MetaBool<std::is_const_v<T>>{}; }
++template <typename T>
++using MetaIdentity = boost::mp11::mp_identity<T>;
++
+ template <typename... Ts>
+ class TypeList : public Private::TypeListBase<Ts...> {
+   template <auto Lambda>
+   struct CallableReturnType {
+     template <typename T>
+-    using fn = decltype(Lambda(std::declval<T>()));
++    using fn = decltype(Lambda(boost::mp11::mp_identity<T>{}));
+   };
+ 
+  public:
+diff --git a/tests/TestSupport.cppm b/tests/TestSupport.cppm
+index c1ccd90..fa03e38 100644
+--- a/tests/TestSupport.cppm
++++ b/tests/TestSupport.cppm
+@@ -14,7 +14,6 @@ export namespace TestSupport {
+ // The Mp11 names that appear in TypeList's interface.
+ namespace mp11 {
+ using boost::mp11::mp_false;
+-using boost::mp11::mp_identity;
+ using boost::mp11::mp_list;
+ using boost::mp11::mp_size_t;
+ }  // namespace mp11
+diff --git a/tests/TypeListTest.cpp b/tests/TypeListTest.cpp
+index 769c7f5..d8d2e15 100644
+--- a/tests/TypeListTest.cpp
++++ b/tests/TypeListTest.cpp
+@@ -80,6 +80,10 @@ suite<"TypeListQueries"> typeListQueriesSuite = [] {
+ // 3. Predicates
+ // ---------------------------------------------------------------------------
+ 
++struct Abstract {
++  virtual void run() = 0;
++};
++
+ suite<"TypeListPredicates"> typeListPredicatesSuite = [] {
+   "accepts named traits"_test = [] {
+     expect((Numbers::AllOf<std::is_arithmetic>::value));
+@@ -88,11 +92,11 @@ suite<"TypeListPredicates"> typeListPredicatesSuite = [] {
+ 
+   "accepts inline lambdas"_test = [] {
+     expect((Numbers::AnyOfUsingPredicateReturningMetaBool<
+-                 []<typename T>(T) {
++                 []<typename T>(MetaIdentity<T>) {
+                    return MetaBool<(sizeof(T) <= 2)>{};
+                  }>::value));
+     expect((Numbers::AllOfUsingPredicateReturningMetaBool<
+-                 []<typename T>(T) {
++                 []<typename T>(MetaIdentity<T>) {
+                    return MetaBool<std::is_signed_v<T> ||
+                                    std::is_floating_point_v<T>>{};
+                  }>::value));
+@@ -103,12 +107,28 @@ suite<"TypeListPredicates"> typeListPredicatesSuite = [] {
+     expect(not (TypeList<>::AnyOf<std::is_integral>::value));
+   };
+ 
+-  "lambdas see decayed types but traits do not"_test = [] {
+-    expect(not (TypeList<const int>::AnyOfUsingPredicateReturningMetaBool<
+-                  []<typename T>(T) {
+-                    return MetaBool<std::is_const_v<T>>{};
+-                  }>::value));
+-    expect((TypeList<const int>::AnyOf<std::is_const>::value));
++  "lambdas see the exact element type"_test = [] {
++    expect((TypeList<const int>::AnyOfUsingPredicateReturningMetaBool<
++            []<typename T>(MetaIdentity<T>) {
++              return MetaBool<std::is_const_v<T>>{};
++            }>::value));
++  };
++
++  "lambdas accept elements that cannot be passed by value"_test = [] {
++    using Awkward = TypeList<void, Abstract, int[], int(), int&, const int>;
++
++    // Comparing what the lambda deduced with the original list checks that
++    // nothing decayed on the way in.
++    ExpectType<Awkward::FilterWithCallableReturningMetaBool<
++                   []<typename T>(MetaIdentity<T>) { return MetaTrue{}; }>,
++               Awkward>();
++    ExpectType<Awkward::TransformToCallableReturnType<
++                   []<typename T>(MetaIdentity<T>) {
++                     return MetaIdentity<T>{};
++                   }>,
++               TypeList<MetaIdentity<void>, MetaIdentity<Abstract>,
++                        MetaIdentity<int[]>, MetaIdentity<int()>,
++                        MetaIdentity<int&>, MetaIdentity<const int>>>();
+   };
+ };
+ 
+@@ -124,7 +144,7 @@ suite<"TypeListFiltering"> typeListFilteringSuite = [] {
+ 
+   "filters by inline lambda"_test = [] {
+     ExpectType<Numbers::FilterWithCallableReturningMetaBool<
+-                   []<typename T>(T) { return MetaBool<(sizeof(T) == 4)>{}; }>,
++                   []<typename T>(MetaIdentity<T>) { return MetaBool<(sizeof(T) == 4)>{}; }>,
+                TypeList<int, float>>();
+   };
+ };
+@@ -144,13 +164,13 @@ suite<"TypeListTransforming"> typeListTransformingSuite = [] {
+ 
+   "transforms by lambda return type"_test = [] {
+     ExpectType<TypeList<int, char>::TransformToCallableReturnType<
+-                   []<typename T>(T) -> const T* { return {}; }>,
++                   []<typename T>(MetaIdentity<T>) -> const T* { return {}; }>,
+                TypeList<const int*, const char*>>();
+   };
+ 
+   "allows result types without default value"_test = [] {
+     ExpectType<TypeList<int>::TransformToCallableReturnType<
+-                   []<typename T>(T) -> std::reference_wrapper<T> {
++                   []<typename T>(MetaIdentity<T>) -> std::reference_wrapper<T> {
+                      std::unreachable();
+                    }>,
+                TypeList<std::reference_wrapper<int>>>();
+@@ -158,7 +178,7 @@ suite<"TypeListTransforming"> typeListTransformingSuite = [] {
+ 
+   "branches with if constexpr"_test = [] {
+     ExpectType<TypeList<char, float>::TransformToCallableReturnType<
+-                   []<typename T>(T) {
++                   []<typename T>(MetaIdentity<T>) {
+                      if constexpr (std::is_integral_v<T>)
+                        return 0LL;
+                      else
+@@ -177,7 +197,7 @@ suite<"TypeListTransforming"> typeListTransformingSuite = [] {
+ 
+   "transform many by lambda filters and maps"_test = [] {
+     ExpectType<TypeList<int, float, char>::TransformManyToCallableReturnType<
+-                   []<typename T>(T) {
++                   []<typename T>(MetaIdentity<T>) {
+                      if constexpr (std::is_integral_v<T>)
+                        return TypeList<T, T*>{};
+                      else
+@@ -211,7 +231,7 @@ suite<"TypeListValues"> typeListValuesSuite = [] {
+   "folds types into an array"_test = [] {
+     static constexpr auto& sizes =
+         TypeList<char, std::int32_t, std::int64_t>
+-            ::TransformToCallableReturnType<[]<typename T>(T) {
++            ::TransformToCallableReturnType<[]<typename T>(MetaIdentity<T>) {
+               return MetaValue<sizeof(T)>{};
+             }>
+             ::CopyParamsTo<GetValuesFromTypes>
+@@ -268,9 +288,9 @@ suite<"TypeListIteration"> typeListIterationSuite = [] {
+ 
+     expect(indices == std::vector{0uz, 1uz, 2uz});
+     const std::vector<std::type_index> expected{
+-        typeid(mp11::mp_identity<void>),
+-        typeid(mp11::mp_identity<int&>),
+-        typeid(mp11::mp_identity<std::string>)};
++        typeid(MetaIdentity<void>),
++        typeid(MetaIdentity<int&>),
++        typeid(MetaIdentity<std::string>)};
+     expect(types == expected);
+   };
+ };
+@@ -315,7 +335,7 @@ using IntegralPointers = typename List::template Filter<
+ template <typename List, std::size_t Limit>
+ using NoBiggerThan =
+     typename List::template FilterWithCallableReturningMetaBool<
+-        []<typename T>(T) {
++        []<typename T>(MetaIdentity<T>) {
+           return MetaBool<(sizeof(T) <= Limit)>{};
+         }>;
+ 

@@ -80,6 +80,10 @@ suite<"TypeListQueries"> typeListQueriesSuite = [] {
 // 3. Predicates
 // ---------------------------------------------------------------------------
 
+struct Abstract {
+  virtual void run() = 0;
+};
+
 suite<"TypeListPredicates"> typeListPredicatesSuite = [] {
   "accepts named traits"_test = [] {
     expect((Numbers::AllOf<std::is_arithmetic>::value));
@@ -88,11 +92,11 @@ suite<"TypeListPredicates"> typeListPredicatesSuite = [] {
 
   "accepts inline lambdas"_test = [] {
     expect((Numbers::AnyOfUsingPredicateReturningMetaBool<
-                 []<typename T>(T) {
+                 []<typename T>(MetaIdentity<T>) {
                    return MetaBool<(sizeof(T) <= 2)>{};
                  }>::value));
     expect((Numbers::AllOfUsingPredicateReturningMetaBool<
-                 []<typename T>(T) {
+                 []<typename T>(MetaIdentity<T>) {
                    return MetaBool<std::is_signed_v<T> ||
                                    std::is_floating_point_v<T>>{};
                  }>::value));
@@ -103,12 +107,28 @@ suite<"TypeListPredicates"> typeListPredicatesSuite = [] {
     expect(not (TypeList<>::AnyOf<std::is_integral>::value));
   };
 
-  "lambdas see decayed types but traits do not"_test = [] {
-    expect(not (TypeList<const int>::AnyOfUsingPredicateReturningMetaBool<
-                  []<typename T>(T) {
-                    return MetaBool<std::is_const_v<T>>{};
-                  }>::value));
-    expect((TypeList<const int>::AnyOf<std::is_const>::value));
+  "lambdas see the exact element type"_test = [] {
+    expect((TypeList<const int>::AnyOfUsingPredicateReturningMetaBool<
+            []<typename T>(MetaIdentity<T>) {
+              return MetaBool<std::is_const_v<T>>{};
+            }>::value));
+  };
+
+  "lambdas accept elements that cannot be passed by value"_test = [] {
+    using Awkward = TypeList<void, Abstract, int[], int(), int&, const int>;
+
+    // Comparing what the lambda deduced with the original list checks that
+    // nothing decayed on the way in.
+    ExpectType<Awkward::FilterWithCallableReturningMetaBool<
+                   []<typename T>(MetaIdentity<T>) { return MetaTrue{}; }>,
+               Awkward>();
+    ExpectType<Awkward::TransformToCallableReturnType<
+                   []<typename T>(MetaIdentity<T>) {
+                     return MetaIdentity<T>{};
+                   }>,
+               TypeList<MetaIdentity<void>, MetaIdentity<Abstract>,
+                        MetaIdentity<int[]>, MetaIdentity<int()>,
+                        MetaIdentity<int&>, MetaIdentity<const int>>>();
   };
 };
 
@@ -124,7 +144,7 @@ suite<"TypeListFiltering"> typeListFilteringSuite = [] {
 
   "filters by inline lambda"_test = [] {
     ExpectType<Numbers::FilterWithCallableReturningMetaBool<
-                   []<typename T>(T) { return MetaBool<(sizeof(T) == 4)>{}; }>,
+                   []<typename T>(MetaIdentity<T>) { return MetaBool<(sizeof(T) == 4)>{}; }>,
                TypeList<int, float>>();
   };
 };
@@ -144,13 +164,13 @@ suite<"TypeListTransforming"> typeListTransformingSuite = [] {
 
   "transforms by lambda return type"_test = [] {
     ExpectType<TypeList<int, char>::TransformToCallableReturnType<
-                   []<typename T>(T) -> const T* { return {}; }>,
+                   []<typename T>(MetaIdentity<T>) -> const T* { return {}; }>,
                TypeList<const int*, const char*>>();
   };
 
   "allows result types without default value"_test = [] {
     ExpectType<TypeList<int>::TransformToCallableReturnType<
-                   []<typename T>(T) -> std::reference_wrapper<T> {
+                   []<typename T>(MetaIdentity<T>) -> std::reference_wrapper<T> {
                      std::unreachable();
                    }>,
                TypeList<std::reference_wrapper<int>>>();
@@ -158,7 +178,7 @@ suite<"TypeListTransforming"> typeListTransformingSuite = [] {
 
   "branches with if constexpr"_test = [] {
     ExpectType<TypeList<char, float>::TransformToCallableReturnType<
-                   []<typename T>(T) {
+                   []<typename T>(MetaIdentity<T>) {
                      if constexpr (std::is_integral_v<T>)
                        return 0LL;
                      else
@@ -177,7 +197,7 @@ suite<"TypeListTransforming"> typeListTransformingSuite = [] {
 
   "transform many by lambda filters and maps"_test = [] {
     ExpectType<TypeList<int, float, char>::TransformManyToCallableReturnType<
-                   []<typename T>(T) {
+                   []<typename T>(MetaIdentity<T>) {
                      if constexpr (std::is_integral_v<T>)
                        return TypeList<T, T*>{};
                      else
@@ -211,7 +231,7 @@ suite<"TypeListValues"> typeListValuesSuite = [] {
   "folds types into an array"_test = [] {
     static constexpr auto& sizes =
         TypeList<char, std::int32_t, std::int64_t>
-            ::TransformToCallableReturnType<[]<typename T>(T) {
+            ::TransformToCallableReturnType<[]<typename T>(MetaIdentity<T>) {
               return MetaValue<sizeof(T)>{};
             }>
             ::CopyParamsTo<GetValuesFromTypes>
@@ -268,9 +288,9 @@ suite<"TypeListIteration"> typeListIterationSuite = [] {
 
     expect(indices == std::vector{0uz, 1uz, 2uz});
     const std::vector<std::type_index> expected{
-        typeid(mp11::mp_identity<void>),
-        typeid(mp11::mp_identity<int&>),
-        typeid(mp11::mp_identity<std::string>)};
+        typeid(MetaIdentity<void>),
+        typeid(MetaIdentity<int&>),
+        typeid(MetaIdentity<std::string>)};
     expect(types == expected);
   };
 };
@@ -315,7 +335,7 @@ using IntegralPointers = typename List::template Filter<
 template <typename List, std::size_t Limit>
 using NoBiggerThan =
     typename List::template FilterWithCallableReturningMetaBool<
-        []<typename T>(T) {
+        []<typename T>(MetaIdentity<T>) {
           return MetaBool<(sizeof(T) <= Limit)>{};
         }>;
 

@@ -14,7 +14,6 @@ export namespace TestSupport {
 // The Mp11 names that appear in TypeList's interface.
 namespace mp11 {
 using boost::mp11::mp_false;
-using boost::mp11::mp_identity;
 using boost::mp11::mp_list;
 using boost::mp11::mp_size_t;
 }  // namespace mp11
