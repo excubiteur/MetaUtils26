@@ -16,7 +16,7 @@ class MetaUtils26Recipe(ConanFile):
     default_options = {
         "fPIC": True,
     }
-    exports_sources = "CMakeLists.txt", "cmake/*", "src/*", "examples/*", "LICENSE"
+    exports_sources = "CMakeLists.txt", "cmake/*", "src/*", "examples/*", "tests/*", "LICENSE"
 
     def validate(self):
         check_min_cppstd(self, 26)
@@ -35,6 +35,7 @@ class MetaUtils26Recipe(ConanFile):
         # C++ modules need Ninja; CMake's Makefile generators cannot build them.
         tc = CMakeToolchain(self, generator="Ninja")
         tc.cache_variables["METAUTILS26_BUILD_EXAMPLES"] = self._examples()
+        tc.cache_variables["METAUTILS26_BUILD_TESTS"] = self._examples()
         tc.generate()
 
     def build(self):

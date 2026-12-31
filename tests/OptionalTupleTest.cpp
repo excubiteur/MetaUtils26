@@ -1,0 +1,54 @@
+// Unit tests for examples/OptionalTuple.cpp
+
+import MetaUtils26;
+import TestSupport;
+
+using namespace MetaUtils26;
+using namespace boost::ut;
+using TestSupport::ExpectType;
+
+namespace {
+
+std::optional<int> init_a() { return 10; }
+std::optional<double> init_b() { return 20.5; }
+std::optional<std::string> init_c() { return std::nullopt; }
+
+suite<"OptionalTuple"> optionalTupleSuite = [] {
+  "is empty when a step is empty"_test = [] {
+    auto result = OptionalTuple(init_a).Append(init_b).Append(init_c);
+
+    ExpectType<decltype(result)::value_type,
+               std::tuple<int, double, std::string>>();
+    expect(not result.has_value());
+  };
+
+  "collects every value when all steps succeed"_test = [] {
+    auto result = OptionalTuple(init_a).Append(init_b);
+
+    expect(fatal(result.has_value()));
+    const auto& [a, b] = *result;
+    expect(eq(a, 10));
+    expect(b == 20.5_d);
+  };
+
+  "evaluates left to right and stops at the first empty step"_test = [] {
+    std::vector<int> calls;
+    auto step = [&calls](int id, std::optional<int> value) {
+      return [&calls, id, value] {
+        calls.push_back(id);
+        return value;
+      };
+    };
+
+    auto result = OptionalTuple(step(1, 1))
+                      .Append(step(2, std::nullopt))
+                      .Append(step(3, 3));
+
+    expect(not result.has_value());
+    expect(calls == std::vector{1, 2});
+  };
+};
+
+}  // namespace
+
+int main() {}

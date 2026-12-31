@@ -48,7 +48,9 @@ conan create . -pr conan/profiles/gcc16 --build=missing   # package, run example
 conan build  . -pr conan/profiles/gcc16 --build=missing   # work inside this repo
 ```
 
-Add `-c tools.build:skip_test=True` to leave the examples out.
+Add `-c tools.build:skip_test=True` to leave the examples and unit tests out.
+The unit tests in [`tests/`](tests) cover the examples and helpers. They use
+[Boost.UT](https://github.com/boost-ext/ut), which CMake fetches from GitHub.
 Edit the compiler paths in `conan/profiles/gcc16` if GCC is not in `/opt/gcc-16.2.0`.
 
 ## Use

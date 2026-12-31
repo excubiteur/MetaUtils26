@@ -19,6 +19,7 @@ endif()
 add_compile_options(-freflection)
 
 option(METAUTILS26_BUILD_EXAMPLES "Build the examples" ${PROJECT_IS_TOP_LEVEL})
+option(METAUTILS26_BUILD_TESTS "Build the unit tests (fetches Boost.UT)" ${PROJECT_IS_TOP_LEVEL})
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
@@ -52,6 +53,11 @@ if(METAUTILS26_BUILD_EXAMPLES)
     add_executable(TypeListTutorial examples/TypeListTutorial.cpp)
     target_link_libraries(TypeListTutorial PRIVATE MetaUtils26::MetaUtils26)
     add_test(NAME TypeListTutorial COMMAND TypeListTutorial)
+endif()
+
+if(METAUTILS26_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
 endif()
 
 install(TARGETS MetaUtils26 EXPORT MetaUtils26Targets
