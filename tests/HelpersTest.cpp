@@ -89,11 +89,11 @@ suite<"FindGlobalFunction"> findGlobalFunctionSuite = [] {
     expect(eq([:f:](), 42));
   };
 
-  "matches part of a name"_test = [] {
-    static constexpr auto f = FindGlobalFunction("probe_answ");
-    static constexpr bool found = f == ^^metautils_probe_answer;
+  "does not match part of a name"_test = [] {
+    static constexpr bool null =
+        FindGlobalFunction("probe_answ") == std::meta::info{};
 
-    expect(found);
+    expect(null);
   };
 
   "returns a null reflection when nothing matches"_test = [] {

@@ -66,6 +66,22 @@ suite<"ExpectedTuple"> expectedTupleSuite = [] {
     expect(eq(laterCalls, 0));
   };
 
+  "supports move-only values and errors"_test = [] {
+    using Ptr = std::unique_ptr<int>;
+    auto ok = [] -> std::expected<Ptr, Ptr> { return std::make_unique<int>(1); };
+    auto bad = [] -> std::expected<Ptr, Ptr> {
+      return std::unexpected(std::make_unique<int>(2));
+    };
+
+    auto good = ExpectedTuple(ok).Append(ok);
+    expect(fatal(good.has_value()));
+    expect(*std::get<1>(*good) == 1);
+
+    auto failed = ExpectedTuple(ok).Append(bad);
+    expect(fatal(not failed.has_value()));
+    expect(*failed.error() == 2);
+  };
+
   "a void step adds no element"_test = [] {
     auto check = [] -> std::expected<void, std::string> { return {}; };
 

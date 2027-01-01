@@ -16,10 +16,9 @@ import std;
 
 export namespace MetaUtils26 {
 
+// Deliberately undefined: a step must return a std::optional.
 template <typename T>
-struct OptionalTraits {
-  using value_type = T;
-};
+struct OptionalTraits;
 
 template <typename T>
 struct OptionalTraits<std::optional<T>> {
@@ -62,8 +61,12 @@ class OptionalTupleT : public std::optional<std::tuple<Ts...>> {
     }
 
     // Append the new value.
-    return Result(std::tuple_cat(std::move(*this).value(),
-                                 std::tuple<T>{std::move(*next)}));
+    return std::apply(
+        [&]<typename... Us>(Us&&... values) {
+          return Result(std::in_place, std::forward<Us>(values)...,
+                        std::move(*next));
+        },
+        std::move(**this));
   }
 };
 

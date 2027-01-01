@@ -16,16 +16,20 @@ import std;
 
 export namespace MetaUtils26 {
 
+// Exact identifier match. Returns a null reflection if there is no such
+// function; fails to compile if the name is overloaded.
 consteval std::meta::info FindGlobalFunction(std::string_view name) {
-  int i = 0;
+  std::meta::info found{};
   for (auto member :
        std::meta::members_of(^^::, std::meta::access_context::current())) {
-    if (std::meta::is_function(member) &&
-        std::meta::display_string_of(member).contains(name)) {
-      return member;
+    if (std::meta::is_function(member) && std::meta::has_identifier(member) &&
+        std::meta::identifier_of(member) == name) {
+      if (found != std::meta::info{}) {
+        throw "FindGlobalFunction: ambiguous name";
+      }
+      found = member;
     }
   }
-
-  return {};
+  return found;
 }
 }  // namespace MetaUtils26

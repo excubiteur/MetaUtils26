@@ -20,15 +20,6 @@ export namespace MetaUtils26 {
 // ExpectedTuple
 // ============================================================
 
-template <typename T, typename E>
-concept CallableReturnsExpected = requires(T&& f) {
-  typename std::invoke_result_t<T>;
-  requires std::same_as<std::remove_cvref_t<std::invoke_result_t<T>>,
-                        std::expected<typename std::remove_cvref_t<
-                                          std::invoke_result_t<T>>::value_type,
-                                      E>>;
-};
-
 template <typename U>
 struct ExpectedTraits;
 
@@ -87,8 +78,14 @@ class ExpectedTupleT : public std::expected<std::tuple<Ts...>, E> {
       }
 
       // Both succeeded: append the new value.
-      return Result(std::tuple_cat(std::move(*this).value(),
-                                   std::tuple<T>{std::move(next).value()}));
+      // Construct the new tuple in place: one move per element.
+      // (operator*, unlike value(), also allows a move-only E.)
+      return std::apply(
+          [&]<typename... Us>(Us&&... values) {
+            return Result(std::in_place, std::forward<Us>(values)...,
+                          std::move(*next));
+          },
+          std::move(**this));
     }
   }
 };

@@ -13,7 +13,21 @@ std::optional<int> init_a() { return 10; }
 std::optional<double> init_b() { return 20.5; }
 std::optional<std::string> init_c() { return std::nullopt; }
 
+template <typename F>
+concept Appendable =
+    requires(OptionalTupleT<int> t, F f) { std::move(t).Append(f); };
+
 suite<"OptionalTuple"> optionalTupleSuite = [] {
+  "rejects steps that do not return std::optional"_test = [] {
+    auto good = [] { return std::optional<int>{1}; };
+    auto bad = [] -> std::expected<int, std::string> { return 1; };
+    auto plain = [] { return 1; };
+
+    expect(Appendable<decltype(good)>);
+    expect(not Appendable<decltype(bad)>);
+    expect(not Appendable<decltype(plain)>);
+  };
+
   "is empty when a step is empty"_test = [] {
     auto result = OptionalTuple(init_a).Append(init_b).Append(init_c);
 
