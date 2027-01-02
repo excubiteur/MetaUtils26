@@ -82,6 +82,22 @@ suite<"ExpectedTuple"> expectedTupleSuite = [] {
     expect(*failed.error() == 2);
   };
 
+  "Prepend puts the new value in front"_test = [] {
+    auto one = [] -> std::expected<int, std::string> { return 1; };
+    auto two = [] -> std::expected<char, std::string> { return 'b'; };
+    auto bad = [] -> std::expected<int, std::string> {
+      return std::unexpected("no");
+    };
+
+    auto good = ExpectedTuple(one).Prepend(two);
+    expect(fatal(good.has_value()));
+    expect(*good == std::tuple{'b', 1});
+
+    auto failed = ExpectedTuple(one).Prepend(bad);
+    expect(fatal(not failed.has_value()));
+    expect(failed.error() == "no");
+  };
+
   "a void step adds no element"_test = [] {
     auto check = [] -> std::expected<void, std::string> { return {}; };
 

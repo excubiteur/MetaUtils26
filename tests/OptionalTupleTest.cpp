@@ -28,6 +28,15 @@ suite<"OptionalTuple"> optionalTupleSuite = [] {
     expect(not Appendable<decltype(plain)>);
   };
 
+  "Prepend puts the new value in front"_test = [] {
+    auto one = [] { return std::optional<int>{1}; };
+    auto two = [] { return std::optional<char>{'b'}; };
+
+    auto result = OptionalTuple(one).Prepend(two);
+    expect(fatal(result.has_value()));
+    expect(*result == std::tuple{'b', 1});
+  };
+
   "is empty when a step is empty"_test = [] {
     auto result = OptionalTuple(init_a).Append(init_b).Append(init_c);
 

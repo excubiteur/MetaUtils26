@@ -29,6 +29,13 @@ struct ExpectedTraits<std::expected<T, E>> {
   using error_type = E;
 };
 
+template <typename F, typename E>
+concept ExpectedStep =
+    std::invocable<F> &&
+    std::same_as<typename ExpectedTraits<std::remove_cvref_t<
+                     std::invoke_result_t<F>>>::error_type,
+                 E>;
+
 template <typename E, typename... Ts>
 class ExpectedTupleT : public std::expected<std::tuple<Ts...>, E> {
   using Base = std::expected<std::tuple<Ts...>, E>;
@@ -37,17 +44,24 @@ class ExpectedTupleT : public std::expected<std::tuple<Ts...>, E> {
   using Base::Base;
 
   // A step returning std::expected<void, E> is evaluated and checked for an
-  // error, but appends nothing.
+  // error, but adds nothing.
   template <typename F>
-    requires std::invocable<F> &&
-             requires {
-               typename ExpectedTraits<
-                   std::remove_cvref_t<std::invoke_result_t<F>>>::value_type;
-             } &&
-             std::same_as<typename ExpectedTraits<std::remove_cvref_t<
-                              std::invoke_result_t<F>>>::error_type,
-                          E>
+    requires ExpectedStep<F, E>
   auto Append(F&& f) && {
+    return std::move(*this).template Extend<false>(std::forward<F>(f));
+  }
+
+  // As Append, but the new value goes to the front. Steps still run in the
+  // order written.
+  template <typename F>
+    requires ExpectedStep<F, E>
+  auto Prepend(F&& f) && {
+    return std::move(*this).template Extend<true>(std::forward<F>(f));
+  }
+
+ private:
+  template <bool AtFront, typename F>
+  auto Extend(F&& f) && {
     using R = std::remove_cvref_t<std::invoke_result_t<F>>;
     using T = typename ExpectedTraits<R>::value_type;
 
@@ -62,7 +76,9 @@ class ExpectedTupleT : public std::expected<std::tuple<Ts...>, E> {
       }
       return ExpectedTupleT(std::move(*this));
     } else {
-      using Result = ExpectedTupleT<E, Ts..., T>;
+      using Result =
+          std::conditional_t<AtFront, ExpectedTupleT<E, T, Ts...>,
+                             ExpectedTupleT<E, Ts..., T>>;
 
       // Previous operation failed: propagate the error.
       if (!*this) {
@@ -77,13 +93,18 @@ class ExpectedTupleT : public std::expected<std::tuple<Ts...>, E> {
         return Result(std::unexpected(std::move(next).error()));
       }
 
-      // Both succeeded: append the new value.
+      // Both succeeded: add the new value.
       // Construct the new tuple in place: one move per element.
       // (operator*, unlike value(), also allows a move-only E.)
       return std::apply(
           [&]<typename... Us>(Us&&... values) {
-            return Result(std::in_place, std::forward<Us>(values)...,
-                          std::move(*next));
+            if constexpr (AtFront) {
+              return Result(std::in_place, std::move(*next),
+                            std::forward<Us>(values)...);
+            } else {
+              return Result(std::in_place, std::forward<Us>(values)...,
+                            std::move(*next));
+            }
           },
           std::move(**this));
     }

@@ -40,16 +40,29 @@ class OptionalTupleT : public std::optional<std::tuple<Ts...>> {
 
   template <typename F>
     requires CallableReturnsOptional<F>
-  auto Append(F&& f) && -> OptionalTupleT<
-      Ts..., typename OptionalTraits<
-                 std::remove_cvref_t<std::invoke_result_t<F>>>::value_type> {
+  auto Append(F&& f) && {
+    return std::move(*this).template Extend<false>(std::forward<F>(f));
+  }
+
+  // As Append, but the new value goes to the front. Steps still run in the
+  // order written.
+  template <typename F>
+    requires CallableReturnsOptional<F>
+  auto Prepend(F&& f) && {
+    return std::move(*this).template Extend<true>(std::forward<F>(f));
+  }
+
+ private:
+  template <bool AtFront, typename F>
+  auto Extend(F&& f) && {
     using R = std::remove_cvref_t<std::invoke_result_t<F>>;
     using T = typename OptionalTraits<R>::value_type;
-    using Result = OptionalTupleT<Ts..., T>;
+    using Result = std::conditional_t<AtFront, OptionalTupleT<T, Ts...>,
+                                      OptionalTupleT<Ts..., T>>;
 
     // Previous operation failed.
     if (!*this) {
-      return std::nullopt;
+      return Result(std::nullopt);
     }
 
     // Invoke the next operation.
@@ -57,14 +70,19 @@ class OptionalTupleT : public std::optional<std::tuple<Ts...>> {
 
     // Next operation failed.
     if (!next) {
-      return std::nullopt;
+      return Result(std::nullopt);
     }
 
-    // Append the new value.
+    // Add the new value.
     return std::apply(
         [&]<typename... Us>(Us&&... values) {
-          return Result(std::in_place, std::forward<Us>(values)...,
-                        std::move(*next));
+          if constexpr (AtFront) {
+            return Result(std::in_place, std::move(*next),
+                          std::forward<Us>(values)...);
+          } else {
+            return Result(std::in_place, std::forward<Us>(values)...,
+                          std::move(*next));
+          }
         },
         std::move(**this));
   }

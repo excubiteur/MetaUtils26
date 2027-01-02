@@ -139,10 +139,10 @@ How it behaves:
 - All steps must use the same error type `E`. If yours differ, convert them with `transform_error` inside each step.
 - A step returning `std::expected<void, E>` is checked for an error but adds nothing to the tuple.
 - A step is called with no arguments. It can be a function or a lambda, including one that captures.
-- Do not rely on the tuple to release resources in reverse order. With libstdc++ the first element is destroyed first. If one resource depends on an earlier one, move them into owners declared in acquisition order.
+- `Prepend` takes the same steps as `Append` and runs them in the same order, but puts each value at the front. With libstdc++, which destroys the first element first, a `Prepend` chain releases the newest value first.
 - Each `Append` moves the earlier values into a new tuple, so values must be movable, and n steps cost O(n²) moves.
 - `and_then`, `transform` and the other monadic operations return a plain `std::expected`, which has no `Append`.
-- `Append` can only be called on an rvalue. If you stored a partial chain in a variable, write `std::move(partial).Append(next)`.
+- `Append` and `Prepend` can only be called on an rvalue. If you stored a partial chain in a variable, write `std::move(partial).Append(next)`.
 
 A step that only checks something, followed by one that fails:
 
@@ -202,7 +202,7 @@ int main() {
 }
 ```
 
-At the first empty result the remaining steps are skipped. The result derives from `std::optional<std::tuple<...>>`, and `Append` needs an rvalue here as well. Every step must return a `std::optional`.
+At the first empty result the remaining steps are skipped. The result derives from `std::optional<std::tuple<...>>`, and `Prepend` is available here too. Both need an rvalue. Every step must return a `std::optional`.
 
 ### TypeList
 
