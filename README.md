@@ -9,6 +9,7 @@ Template metaprogramming usually reads inside out, and each bit of logic needs i
 mp_transform<F, mp_filter<P, L>>
 
 // TypeList: read in the order it happens
+// (uses boost mp11 inside)
 L::Filter<P>::Transform<F>
 
 // Run steps left to right and stop at the first failure
